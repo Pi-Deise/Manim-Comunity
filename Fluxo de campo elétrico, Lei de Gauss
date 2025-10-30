@@ -1,0 +1,394 @@
+%%manim -pql --fps 10 -v WARNING fluxo
+
+# --- PALETA DE CORES SOLARIZED ---
+SOLARIZED_BACKGROUND = "#181818" # Mantido
+SOLARIZED_TEXT = "#d2f1f1"       # Mantido
+SOLARIZED_TITLE = "#c5e5ff"      # Mantido
+SOLARIZED_YELLOW = "#b58900"     # Novo destaque (superfície, caixas)
+SOLARIZED_MAGENTA = "#d33682"    # Novo para dA
+SOLARIZED_CYAN = "#2aa198"       # Novo para campo E
+SOLARIZED_ORANGE = "#c46f4a"     # Removido da proposta (mas pode ser usado)
+SOLARIZED_BLUE_LIGHTER = "#53a3d8" # Novo para ângulos
+SOLARIZED_BLUE = "#2679b4"       # Removido da proposta (mas pode ser usado)
+SOLARIZED_GREEN = "#859900"      # Removido da proposta (mas pode ser usado)
+SOLARIZED_RED = "#dc322f"        # Removido da proposta (mas pode ser usado)
+# -----------------------------------
+
+class fluxo(VoiceoverScene):
+    def construct(self):
+        self.set_speech_service(GTTSService(speed=1.5, lang="pt"))
+        self.camera.background_color = SOLARIZED_BACKGROUND
+
+        # --- OBJETOS E CONFIGURAÇÃO INICIAL ---
+
+        rotation_center = [-4, 0, 0]
+        theta_tracker = ValueTracker(0)
+
+        # Removido f1
+        # --- Nova Paleta: Campo Vetorial (E) com SOLARIZED_CYAN ---
+        f2 = Arrow(start=np.array([-7, 2, 0]), end=np.array([0, 2, 0]), color=SOLARIZED_CYAN, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+        f3 = Arrow(start=np.array([-7, 1, 0]), end=np.array([0, 1, 0]), color=SOLARIZED_CYAN, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+        f4 = Arrow(start=np.array([-7, 0, 0]), end=np.array([0, 0, 0]), color=SOLARIZED_CYAN, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+        f5 = Arrow(start=np.array([-7, -1, 0]), end=np.array([0, -1, 0]), color=SOLARIZED_CYAN, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+        f6 = Arrow(start=np.array([-7, -2, 0]), end=np.array([0, -2, 0]), color=SOLARIZED_CYAN, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+        f7 = Arrow(start=np.array([-7, -3, 0]), end=np.array([0, -3, 0]), color=SOLARIZED_CYAN, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+
+        GRUPOLINHAS = VGroup(f2, f3, f4, f5, f6, f7) # f1 removida
+
+        # --- Nova Paleta: Superfície com SOLARIZED_YELLOW ---
+        plano_ref = Rectangle(width=0.1, height=4.5, color=SOLARIZED_YELLOW, fill_opacity=1).move_to(rotation_center)
+        # --- Nova Paleta: Vetor dA com SOLARIZED_MAGENTA ---
+        da_ref = Arrow(start=rotation_center, end=rotation_center + RIGHT * 2.5, color=SOLARIZED_ORANGE, buff=0, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+
+        plano_animado = plano_ref.copy()
+        da_animado = da_ref.copy()
+
+        plano_animado.add_updater(
+            lambda m: m.become(plano_ref.copy()).rotate(
+                theta_tracker.get_value() * DEGREES, about_point=rotation_center
+            )
+        )
+        da_animado.add_updater(
+            lambda m: m.become(da_ref.copy()).rotate(
+                theta_tracker.get_value() * DEGREES, about_point=rotation_center
+            )
+        )
+
+        angle_container = VGroup()
+
+        # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+        angle_container.add_updater(
+            lambda m: m.become(
+                VGroup(
+                    # O Arco do ângulo
+                    Angle.from_three_points(
+                        rotation_center + RIGHT,
+                        rotation_center,
+                        da_animado.get_end(),
+                        color=SOLARIZED_BLUE, radius=0.9, other_angle=False
+                    ),
+                    # O Símbolo Theta
+                    MathTex(r"\theta", color=SOLARIZED_BLUE, font_size=38).move_to(
+                        # Posição do Theta: um pouco para fora do arco
+                        Angle.from_three_points(
+                            rotation_center + RIGHT,
+                            rotation_center,
+                            da_animado.get_end(),
+                            radius=1.2, # Raio maior para posicionar o texto
+                            other_angle=False
+                        ).point_from_proportion(0.5) # Pega o ponto no meio do arco
+                    )
+                )
+                if theta_tracker.get_value() > 1 # Mostra apenas se o ângulo for > 1 grau
+                else VGroup() # Caso contrário, não mostra nada
+            )
+        )
+
+
+        # --- TEXTOS E EQUAÇÕES ---
+
+        # --- Nova Paleta: Label E com SOLARIZED_CYAN, Label dA com SOLARIZED_MAGENTA ---
+        textoE = MathTex(r"\vec{E}", font_size=45, color=SOLARIZED_BLUE).next_to(f4, RIGHT, buff=0.2)
+        textoda_obj = MathTex(r"d\vec{A}", font_size=45, color=SOLARIZED_MAGENTA)
+        textoda_obj.add_updater(lambda m: m.next_to(da_animado.get_end(), direction=UP, buff=0.2))
+
+        eq_parte_estatica = MathTex(r"\vec{E} \cdot d \vec{A} \, = \, |d\vec{A}| |\vec{E}|", font_size=48, color=SOLARIZED_TEXT).move_to([2.5, 1, 0])
+
+        cos_theta = MathTex(r"\cos(\theta)", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+        cos_theta_generico = cos_theta.copy()
+
+        # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+        tangulo_info = MathTex(r"\theta = 0^{\circ}", font_size=45, color=SOLARIZED_BLUE).move_to([3.5, -1, 0])
+        fluxo_info = Text("Fluxo máximo", font_size=28, color=SOLARIZED_TEXT).next_to(tangulo_info, DOWN, buff=0.5)
+
+        # --- CONSTRUÇÃO DA CENA ---
+
+        # --- Título Geral com SOLARIZED_TITLE ---
+        titulo = Paragraph(r"Fluxo de um Campo Vetorial", r"através de uma superfície", font_size=40, alignment='center', color=SOLARIZED_TITLE)
+
+        with self.voiceover(text="olá, vamos estudar o fluxo de um campo vetorial através de uma superfície.") as tracker:
+            self.play(Write(titulo), run_time=tracker.duration)
+
+        with self.voiceover(text="Consideremos estas linhas de campo que representam um campo vetorial uniforme.") as tracker:
+            self.play(FadeOut(titulo))
+            animations = [GrowArrow(arrow) for arrow in GRUPOLINHAS]
+            self.play(AnimationGroup(*animations, lag_ratio=0.1), Write(textoE), run_time=tracker.duration)
+
+        with self.voiceover(text="Agora, vamos nos concentrar em uma região específica deste campo, observando uma superfície amarela e o campo elétrico.") as tracker:
+            self.add(da_animado, plano_animado, angle_container, textoda_obj)
+            self.play(FadeIn(VGroup()), run_time=tracker.duration)
+
+        with self.voiceover(text="O fluxo do campo elétrico através da superfície é dado pelo produto escalar do campo pelo elemento de área.") as tracker:
+            self.play(Write(eq_parte_estatica), Write(cos_theta), run_time=tracker.duration)
+
+        with self.voiceover(text="Neste caso, o ângulo entre os vetores é zero graus.") as tracker:
+            self.play(Write(tangulo_info))
+            cos_theta_0 = MathTex(r"\cos(0^{\circ})", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+            self.play(Transform(cos_theta, cos_theta_0), run_time=tracker.duration)
+
+        with self.voiceover(text="Substituindo o valor do ângulo, vemos que o cosseno de zero é igual a um.") as tracker:
+            cos_theta_val_1 = MathTex("(1)", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+            self.play(Transform(cos_theta, cos_theta_val_1), run_time=tracker.duration)
+
+        with self.voiceover(text="Portanto, quando o campo é perpendicular à superfície, temos o fluxo máximo.") as tracker:
+            self.play(Write(fluxo_info), run_time=tracker.duration)
+
+        self.wait(1)
+        self.play(FadeOut(tangulo_info, fluxo_info))
+        self.play(Transform(cos_theta, cos_theta_generico))
+
+        with self.voiceover(text="Agora, vamos rotacionar nossa superfície em sessenta graus.") as tracker:
+            self.play(theta_tracker.animate.set_value(60), run_time=tracker.duration)
+
+        with self.voiceover(text="Agora o ângulo é de sessenta graus.") as tracker:
+            # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+            tangulo_info.become(MathTex(r"\theta = 60^{\circ}", font_size=45, color=SOLARIZED_BLUE).move_to([3.5, -1, 0]))
+            self.play(Write(tangulo_info))
+            cos_theta_60 = MathTex(r"\cos(60^{\circ})", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+            self.play(Transform(cos_theta, cos_theta_60), run_time=tracker.duration)
+
+        with self.voiceover(text="Substituindo na fórmula, o cosseno de 60 graus é igual a um meio.") as tracker:
+            cos_theta_val_2 = MathTex(r"\left(\frac{1}{2}\right)", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+            self.play(Transform(cos_theta, cos_theta_val_2), run_time=tracker.duration)
+
+        self.wait(1)
+        self.play(FadeOut(tangulo_info))
+        self.play(Transform(cos_theta, cos_theta_generico.copy()))
+
+        with self.voiceover(text="Continuando a rotação até noventa graus.") as tracker:
+            self.play(theta_tracker.animate.set_value(90), run_time=tracker.duration)
+
+        with self.voiceover(text="Agora o vetor de A associado ao elemento de área é perpendicular ao campo elétrico, formando um angulo de 90 graus") as tracker:
+            # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+            tangulo_info.become(MathTex(r"\theta = 90^{\circ}", font_size=45, color=SOLARIZED_BLUE).move_to([3.5, -1, 0]))
+            fluxo_info.become(Text("Fluxo nulo", font_size=28, color=SOLARIZED_TEXT).next_to(tangulo_info, DOWN, buff=0.5))
+            self.play(Write(tangulo_info))
+            cos_theta_90 = MathTex(r"\cos(90^{\circ})", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+            self.play(Transform(cos_theta, cos_theta_90), run_time=tracker.duration)
+
+        with self.voiceover(text="O cosseno de noventa graus é zero.") as tracker:
+            cos_theta_val_0 = MathTex("(0)", font_size=48, color=SOLARIZED_TEXT).next_to(eq_parte_estatica, RIGHT, buff=0.2)
+            self.play(Transform(cos_theta, cos_theta_val_0), run_time=tracker.duration)
+
+        with self.voiceover(text="Portanto, o fluxo do campo através da superfície é nulo.") as tracker:
+            self.play(Write(fluxo_info), run_time=tracker.duration)
+
+        self.wait(1)
+
+        # --- ANIMAÇÃO CONTÍNUA ---
+
+        self.play(
+            FadeOut(eq_parte_estatica, cos_theta, tangulo_info, fluxo_info)
+        )
+        self.play(theta_tracker.animate.set_value(0), run_time=1)
+
+        # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+        theta_display = VGroup(
+            MathTex(r"\theta = ", font_size=45, color=SOLARIZED_BLUE),
+            DecimalNumber(0, num_decimal_places=1, unit="^{\circ}", font_size=45, color=SOLARIZED_BLUE)
+        ).arrange(RIGHT, buff=0.2)
+
+        # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+        cosine_display = VGroup(
+            MathTex(r"\cos(\theta)=", font_size=45, color=SOLARIZED_BLUE),
+            DecimalNumber(1, num_decimal_places=3, font_size=45, color=SOLARIZED_BLUE)
+        ).arrange(RIGHT, buff=0.2)
+
+        # NOVA EQUAÇÃO DE GAUSS COM VALOR DINÂMICO DO COSSENO
+        eq_gauss_parte1 = MathTex(r"\vec{E} \cdot d\vec{A} = |\vec{E}| |d\vec{A}|", font_size=42, color=SOLARIZED_TEXT)
+        # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+        cos_valor_dinamico = DecimalNumber(1, num_decimal_places=3, font_size=42, color=SOLARIZED_BLUE)
+        eq_gauss = VGroup(eq_gauss_parte1, cos_valor_dinamico).arrange(RIGHT, buff=0.15)
+
+        cos_valor_dinamico.add_updater(lambda d: d.set_value(np.cos(theta_tracker.get_value() * DEGREES)))
+
+        grupo_display_final = VGroup(theta_display, cosine_display, eq_gauss).arrange(DOWN, buff=0.4, aligned_edge=LEFT).move_to([3.5, 0, 0])
+
+        theta_val_display = theta_display[1]
+        cos_val_display = cosine_display[1]
+        theta_val_display.add_updater(lambda d: d.set_value(theta_tracker.get_value()))
+        cos_val_display.add_updater(lambda d: d.set_value(np.cos(theta_tracker.get_value() * DEGREES)))
+
+        with self.voiceover(text="Agora, vamos observar como o fluxo varia continuamente com o ângulo.") as tracker:
+            self.play(FadeIn(grupo_display_final), run_time=tracker.duration)
+
+        self.wait(0.5)
+
+        with self.voiceover(text="À medida que rotacionamos a superfície de zero a noventa graus, o fluxo, proporcional ao cosseno, diminui gradualmente até se tornar nulo.") as tracker:
+            self.play(
+                theta_tracker.animate.set_value(90),
+                rate_func=linear,
+                run_time=tracker.duration
+            )
+
+        with self.voiceover(text="Esta é a relação fundamental entre o ângulo e o fluxo de um campo vetorial através de uma superfície.") as tracker:
+            self.wait(tracker.duration)
+
+        # --- SEÇÃO DE EXEMPLOS DE CÁLCULO (COM VISUAIS) ---
+
+        objetos_finais = Group(
+            GRUPOLINHAS, plano_animado, da_animado, angle_container,
+            grupo_display_final, textoda_obj, textoE
+        )
+
+        with self.voiceover(text="Para finalizar, vamos a alguns exemplos práticos.") as tracker:
+            self.play(FadeOut(objetos_finais))
+
+        def criar_visual_exemplo(angulo_graus, metade_superficie=False):
+            centro = RIGHT * 3
+            # --- Nova Paleta: Campo E com SOLARIZED_CYAN, Espessura da Seta ---
+            vec_E = Arrow(centro, centro + RIGHT * 2, color=SOLARIZED_BLUE, buff=0, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15)
+            # --- Nova Paleta: Vetor dA com SOLARIZED_MAGENTA, Espessura da Seta ---
+            vec_dA = Arrow(centro, centro + RIGHT * 2, color=SOLARIZED_MAGENTA, buff=0, stroke_width=2, max_tip_length_to_length_ratio=0.1, tip_length=0.15).rotate(angulo_graus * DEGREES, about_point=centro)
+
+            # --- Nova Paleta: Superfície do Exemplo com SOLARIZED_YELLOW, Espessura ---
+            if metade_superficie:
+                superficie = Line(centro, centro + UP * 1.5, color=SOLARIZED_YELLOW, stroke_width=2).rotate(
+                    angulo_graus * DEGREES, about_point=centro
+                )
+            else:
+                superficie = Line(centro + UP * 1.5, centro + DOWN * 1.5, color=SOLARIZED_YELLOW, stroke_width=2).rotate(
+                    angulo_graus * DEGREES, about_point=centro
+                )
+
+            # --- Nova Paleta: Ângulo com SOLARIZED_BLUE_LIGHTER ---
+            if angulo_graus > 0.1:
+                angulo_obj = Angle(vec_E, vec_dA, radius=0.7, color=SOLARIZED_BLUE_LIGHTER, other_angle=(angulo_graus > 180))
+                angulo_label = MathTex(f"{int(angulo_graus)}^{{\circ}}", color=SOLARIZED_BLUE_LIGHTER, font_size=35).move_to(
+                    Angle(vec_E, vec_dA, radius=1, other_angle=(angulo_graus > 180)).point_from_proportion(0.5)
+                )
+            else:
+                angulo_obj = VGroup()
+                angulo_label = VGroup()
+
+            # --- Nova Paleta: Labels com cores correspondentes ---
+            label_E = MathTex(r"\vec{E}", color=SOLARIZED_BLUE).next_to(vec_E.get_end(), DR, buff=0.1)
+            label_dA = MathTex(r"d\vec{A}", color=SOLARIZED_MAGENTA).next_to(vec_dA.get_end(), UR, buff=0.1)
+
+            return VGroup(vec_E, vec_dA, superficie, angulo_obj, angulo_label, label_E, label_dA)
+
+        # --- EXEMPLO 1 ---
+        # --- Alteração: Cor do Título de Fluxo para SOLARIZED_TITLE ---
+        eq_fluxo_geral = MathTex(r"\Phi_E = \vec{E} \cdot d\vec{A} = |\vec{E}| |d\vec{A}| \cos(\theta)", color=SOLARIZED_TITLE).to_edge(UP)
+        # --- Nova Paleta: Dados dos Exemplos ---
+        dados_exemplo1 = VGroup(
+            MathTex(r"|\vec{E}| = 10 \, N/C", color=SOLARIZED_BLUE, font_size=36),
+            MathTex(r"|d\vec{A}| = 2 \, m^2", color=SOLARIZED_MAGENTA, font_size=36),
+            MathTex(r"\theta = 60^{\circ}", color=SOLARIZED_BLUE, font_size=36)
+        ).arrange(DOWN, buff=0.4, aligned_edge=LEFT).to_edge(LEFT, buff=1)
+        visual_ex1 = criar_visual_exemplo(60)
+
+        with self.voiceover(text="Exemplo 1. Considerando um campo de 10 Newtons por Coulomb, uma área de 2 metros quadrados, e um ângulo de 60 graus.") as tracker:
+            self.play(Write(dados_exemplo1), Write(eq_fluxo_geral), Create(visual_ex1), run_time=tracker.duration/2)
+
+        calculo_linha_1 = MathTex(r"\Phi_E = (10) \cdot (2) \cdot \cos(60^{\circ})", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+        with self.voiceover(text="Substituindo os valores, temos que o fluxo é igual a 10 vezes 2, vezes o cosseno de 60 graus.") as tracker:
+            self.play(Write(calculo_linha_1), run_time=tracker.duration)
+
+        with self.voiceover(text="Como o cosseno de 60 graus é um meio...") as tracker:
+            calculo_com_cos_val_1 = MathTex(r"\Phi_E = (10) \cdot (2) \cdot (0.5)", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+            self.play(Transform(calculo_linha_1, calculo_com_cos_val_1), run_time=tracker.duration)
+
+        resultado_final1 = MathTex(r"\Phi_E = 10 \, N \cdot m^2/C", color=SOLARIZED_TEXT).move_to(calculo_linha_1, aligned_edge=LEFT)
+        with self.voiceover(text="o resultado do fluxo elétrico é de 10 Newton metro quadrado por Coulomb.") as tracker:
+            self.play(Transform(calculo_linha_1, resultado_final1))
+            # --- Nova Paleta: Destaque da Caixa com SOLARIZED_YELLOW ---
+            resultado_final_box1 = SurroundingRectangle(calculo_linha_1, color=SOLARIZED_YELLOW)
+            self.play(Create(resultado_final_box1), run_time=tracker.duration / 2)
+
+        self.wait(2)
+        cena_exemplo1 = Group(dados_exemplo1, eq_fluxo_geral, calculo_linha_1, resultado_final_box1, visual_ex1)
+        self.play(FadeOut(cena_exemplo1))
+
+        # --- EXEMPLO 2 (FLUXO NEGATIVO) ---
+        # --- Nova Paleta: Dados dos Exemplos CYAN ---
+        dados_exemplo2 = VGroup(
+            MathTex(r"|\vec{E}| = 25 \, N/C", color=SOLARIZED_BLUE, font_size=36),
+            MathTex(r"|d\vec{A}| = 4 \, m^2", color=SOLARIZED_MAGENTA, font_size=36),
+            MathTex(r"\theta = 180^{\circ}", color=SOLARIZED_BLUE, font_size=36)
+        ).arrange(DOWN, buff=0.4, aligned_edge=LEFT).to_edge(LEFT, buff=1)
+        visual_ex2 = criar_visual_exemplo(180, metade_superficie=True)  # Metade da superfície apenas
+        with self.voiceover(text="Exemplo 2. Agora, o campo elétrico aponta na direção oposta ao vetor área.") as tracker:
+            self.play(Write(dados_exemplo2), Write(eq_fluxo_geral), Create(visual_ex2))
+
+        calculo_linha_2 = MathTex(r"\Phi_E = (25) \cdot (4) \cdot \cos(180^{\circ})", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+        with self.voiceover(text="Com um ângulo de 180 graus, o cosseno é menos um.") as tracker:
+            self.play(Write(calculo_linha_2), run_time=tracker.duration/2)
+            calculo_com_cos_val_2 = MathTex(r"\Phi_E = (25) \cdot (4) \cdot (-1)", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+            self.play(Transform(calculo_linha_2, calculo_com_cos_val_2), run_time=tracker.duration/2)
+
+        resultado_final2 = MathTex(r"\Phi_E = -100 \, N \cdot m^2/C", color=SOLARIZED_TEXT).move_to(calculo_linha_2, aligned_edge=LEFT)
+        with self.voiceover(text="Isso resulta em um fluxo negativo, indicando que o campo está entrando na superfície.") as tracker:
+            self.play(Transform(calculo_linha_2, resultado_final2))
+            # --- Nova Paleta: Destaque da Caixa com SOLARIZED_YELLOW ---
+            resultado_final_box2 = SurroundingRectangle(calculo_linha_2, color=SOLARIZED_YELLOW)
+            self.play(Create(resultado_final_box2), run_time=tracker.duration / 2)
+
+        self.wait(2)
+        cena_exemplo2 = Group(dados_exemplo2, eq_fluxo_geral, calculo_linha_2, resultado_final_box2, visual_ex2)
+        self.play(FadeOut(cena_exemplo2))
+
+        # --- EXEMPLO 3 (ÂNGULO 45) ---
+        with self.voiceover(text="Exemplo 3. Neste caso, vamos usar um ângulo de 45 graus.") as tracker:
+            self.wait(tracker.duration)
+
+        # --- Nova Paleta: Dados dos Exemplos ---
+        dados_exemplo3 = VGroup(
+            MathTex(r"|\vec{E}| = 50 \, N/C", color=SOLARIZED_BLUE, font_size=36),
+            MathTex(r"|d\vec{A}| = 0.5 \, m^2", color=SOLARIZED_MAGENTA, font_size=36),
+            MathTex(r"\theta = 45^{\circ}", color=SOLARIZED_BLUE_LIGHTER, font_size=36)
+        ).arrange(DOWN, buff=0.4, aligned_edge=LEFT).to_edge(LEFT, buff=1)
+        visual_ex3 = criar_visual_exemplo(45)
+        self.play(Write(dados_exemplo3), Write(eq_fluxo_geral), Create(visual_ex3))
+
+        calculo_linha_3 = MathTex(r"\Phi_E = (50) \cdot (0.5) \cdot \cos(45^{\circ})", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+        with self.voiceover(text="O cosseno de 45 graus é aproximadamente 0.707.") as tracker:
+            self.play(Write(calculo_linha_3), run_time=tracker.duration/2)
+            calculo_com_cos_val_3 = MathTex(r"\Phi_E = (50) \cdot (0.5) \cdot (0.707)", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+            self.play(Transform(calculo_linha_3, calculo_com_cos_val_3), run_time=tracker.duration/2)
+
+        resultado_final3 = MathTex(r"\Phi_E \approx 17.7 \, N \cdot m^2/C", color=SOLARIZED_TEXT).move_to(calculo_linha_3, aligned_edge=LEFT)
+        with self.voiceover(text="Calculando o produto, obtemos um fluxo de aproximadamente 17.7.") as tracker:
+            self.play(Transform(calculo_linha_3, resultado_final3))
+            # --- Nova Paleta: Destaque da Caixa com SOLARIZED_YELLOW ---
+            resultado_final_box3 = SurroundingRectangle(calculo_linha_3, color=SOLARIZED_YELLOW)
+            self.play(Create(resultado_final_box3), run_time=tracker.duration / 2)
+
+        self.wait(2)
+        cena_exemplo3 = Group(dados_exemplo3, eq_fluxo_geral, calculo_linha_3, resultado_final_box3, visual_ex3)
+        self.play(FadeOut(cena_exemplo3))
+
+        # --- EXEMPLO 4 (FLUXO NULO) ---
+        with self.voiceover(text="Exemplo 4. Finalmente, vamos confirmar o caso de fluxo nulo com valores.") as tracker:
+            self.wait(tracker.duration)
+
+        # --- Nova Paleta: Dados dos Exemplos ---
+        dados_exemplo4 = VGroup(
+            MathTex(r"|\vec{E}| = 100 \, N/C", color=SOLARIZED_BLUE, font_size=36),
+            MathTex(r"|d\vec{A}| = 3 \, m^2", color=SOLARIZED_ORANGE, font_size=36),
+            MathTex(r"\theta = 90^{\circ}", color=SOLARIZED_BLUE, font_size=36)
+        ).arrange(DOWN, buff=0.4, aligned_edge=LEFT).to_edge(LEFT, buff=1)
+        visual_ex4 = criar_visual_exemplo(90)
+        self.play(Write(dados_exemplo4), Write(eq_fluxo_geral), Create(visual_ex4))
+
+        calculo_linha_4 = MathTex(r"\Phi_E = (100) \cdot (3) \cdot \cos(90^{\circ})", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+        with self.voiceover(text="Quando o ângulo é de 90 graus, o cosseno é zero.") as tracker:
+            self.play(Write(calculo_linha_4), run_time=tracker.duration/2)
+            calculo_com_cos_val_4 = MathTex(r"\Phi_E = (100) \cdot (3) \cdot (0)", color=SOLARIZED_TEXT).next_to(eq_fluxo_geral, DOWN, buff=0.7)
+            self.play(Transform(calculo_linha_4, calculo_com_cos_val_4), run_time=tracker.duration/2)
+
+        resultado_final4 = MathTex(r"\Phi_E = 0", color=SOLARIZED_TEXT).move_to(calculo_linha_4, aligned_edge=LEFT)
+        with self.voiceover(text="Portanto, não importa a intensidade do campo ou o tamanho da área, o fluxo é zero.") as tracker:
+            self.play(Transform(calculo_linha_4, resultado_final4))
+            # --- Nova Paleta: Destaque da Caixa com SOLARIZED_YELLOW ---
+            resultado_final_box4 = SurroundingRectangle(calculo_linha_4, color=SOLARIZED_YELLOW)
+            self.play(Create(resultado_final_box4), run_time=tracker.duration / 2)
+
+        self.wait(2)
+        cena_exemplo4 = Group(dados_exemplo4, eq_fluxo_geral, calculo_linha_4, resultado_final_box4, visual_ex4)
+        self.play(FadeOut(cena_exemplo4))
+
+        with self.voiceover(text="Obrigado por assistir.") as tracker:
+            self.wait(tracker.duration)
+
+        self.wait(2)#YELLOW
